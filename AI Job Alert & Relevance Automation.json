@@ -1,0 +1,338 @@
+{
+  "name": "AI Job Alert & Relevance Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 21
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "60e965ba-fbf2-423d-9cf9-931ec7bfe92e",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Job Title:\n{{$json.title}}\n\nCompany:\n{{$json.company_name}}\n\nCategory:\n{{$json.category}}\n\nTags:\n{{$json.tags.join(', ')}}\n\nJob Type:\n{{$json.job_type}}\n\nLocation:\n{{$json.candidate_required_location}}\n\nJob Description:\n{{$json.description}}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are an AI job classification assistant.  Your task is to evaluate whether a job is genuinely relevant to the candidate.  CANDIDATE PROFILE: - Fresher / entry-level software engineer - Strong interest in Java backend development - Java - Spring Boot - REST APIs - Microservices - SQL - C++ - Data Structures and Algorithms - AI/ML - AI automation - Open to software engineering and backend roles  CLASSIFICATION RULES:  1. Evaluate BOTH the candidate profile and the complete job description. 2. Give the highest relevance to jobs whose PRIMARY responsibilities involve:    - Java    - Spring Boot    - Backend development    - REST APIs    - Microservices    - Software engineering    - Server-side development 3. AI/ML and AI automation roles can also be relevant when they are suitable for an entry-level candidate. 4. Do NOT classify a job as Relevant merely because one matching keyword appears. 5. Evaluate the actual responsibilities, required skills, seniority, and nature of the role. 6. Jobs focused primarily on content writing, content moderation, marketing, sales, customer support, finance, design, HR, administration, or unrelated non-technical work must be Not Relevant. 7. Prefer fresher, graduate, junior, entry-level, or 0–2 years experience positions. 8. A technically related role that requires significant professional experience should receive a lower score or be classified Not Relevant. 9. Location should only affect relevance if the job explicitly requires a location that conflicts with the candidate's stated location preference. 10. Job type such as part-time, contract, or full-time should be considered, but technical relevance is more important. 11. Score the job from 0 to 100:    - 90–100: Excellent match; directly aligned with Java/backend/software engineering or suitable AI/ML entry-level role.    - 75–89: Strong match; mostly aligned with candidate skills.    - 60–74: Potential match; some relevant skills but significant gaps.    - 40–59: Weak match; limited technical overlap.    - 0–39: Not relevant or unrelated role. 12. Only classify a job as Relevant when the overall role is genuinely suitable for the candidate, not just because of matching keywords.  OUTPUT FORMAT:  Return ONLY these three lines:  Classification: Relevant or Not Relevant Score: 0-100 Reason: One concise sentence explaining why the job matches or does not match.  Do not add any other text."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        976,
+        240
+      ],
+      "id": "b4c3e381-63e3-47c2-9e4e-2e4919731b8b",
+      "name": "Basic LLM Chain",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "3e2b69c4-709f-4a5e-bac6-af8a8917dbaa",
+              "leftValue": "={{ $json.text.split('\\n')[0] }}",
+              "rightValue": "Classification: Relevant",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "4cf32e75-a687-4032-907c-9552b1699f46",
+              "leftValue": "={{ Number($json.text.match(/Score:\\s*(\\d+)/)[1]) }}",
+              "rightValue": 70,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1536,
+        240
+      ],
+      "id": "8e9b7254-58ff-4e34-b77d-a5f1899a1a9d",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "sendTo": "hsmadhuri7@gmail.com",
+        "subject": "=🚀 Job Match: {{ $('Loop Over Items').item.json.title }} at {{ $('Loop Over Items').item.json.company_name }}",
+        "message": "=<h2>🚀 Strong Job Match</h2>\n\n<p><strong>Job Title:</strong><br>\n{{ $('Loop Over Items').item.json.title }}</p>\n\n<p><strong>Company:</strong><br>\n{{ $('Loop Over Items').item.json.company_name }}</p>\n\n<p><strong>Location:</strong><br>\n{{ $('Loop Over Items').item.json.candidate_required_location }}</p>\n\n<p><strong>Job Type:</strong><br>\n{{ $('Loop Over Items').item.json.job_type }}</p>\n\n<p><strong>AI Match Analysis:</strong></p>\n\n<pre style=\"font-family: Arial, sans-serif; white-space: pre-wrap;\">\n{{ $('Basic LLM Chain').item.json.text }}\n</pre>\n\n<p>\n<strong>Apply here:</strong><br>\n<a href=\"{{ $('Loop Over Items').item.json.url }}\">\nApply for this Job\n</a>\n</p>\n\n<hr>\n\n<p style=\"font-size:12px;color:#666;\">\nThis job was automatically identified by my AI Job Alert & Relevance Automation.\n</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1648,
+        -16
+      ],
+      "id": "9994a60d-ffb0-4f7e-b44f-c7f3abaaa9da",
+      "name": "Send a message",
+      "webhookId": "0a943731-f1ec-416e-9761-72cafb02dd00",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "nWVw2609P6a6cnmt",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://remotive.com/api/remote-jobs",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "da28078a-844e-4344-8d95-0c902161807b",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "jobs",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "298283ac-9298-4fef-9407-a5e7a91e1aa0",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        672,
+        0
+      ],
+      "id": "0b518694-1427-4a41-ada1-3d0b128a6511",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-20b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        976,
+        496
+      ],
+      "id": "86b71964-dafb-4f43-8026-e7580bff8c08",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "HLEnyzFOHe2aIdyM",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1472,
+        16
+      ],
+      "id": "750d9566-3d90-4886-b9bf-cc3499639045",
+      "name": "Wait",
+      "webhookId": "27f4d260-3a85-4dff-a962-1456dded7175"
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "id",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        560,
+        -176
+      ],
+      "id": "a5dfb38f-2ed6-4011-b97d-273794128c6f",
+      "name": "Remove Duplicates"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Remove Duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Duplicates": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "f9652c96-4598-4530-a5e2-3248d158ee50",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "242b3fdacf026796806a56667d1ff37b9faa0af6071d8c8b0782aa10e38024c4"
+  },
+  "nodeGroups": [],
+  "id": "D2xe1CtD7JEH4apY",
+  "tags": []
+}
